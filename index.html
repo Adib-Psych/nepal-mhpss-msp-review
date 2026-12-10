@@ -362,10 +362,12 @@ function progressPage(){
  const all=SITE.docs.flatMap(d=>d.units.map(u=>[d,u]));let tot=0,dn=0,hd=0;
  for(const[,u]of all)for(const st of STAGES){const P=RB.pk[u];if(!P||!(P.stages||[]).includes(st))continue;tot++;const s=cst(RB.cl[`${u}__${st}`]);if(s==='done')dn++;else if(s==='held')hd++}
  const cell=(u,st)=>{const P=RB.pk[u];if(!P||!(P.stages||[]).includes(st))return'<span class="st-cell st-none">not needed</span>';const c=RB.cl[`${u}__${st}`],s=cst(c);
-  return s==='done'?`<span class="st-cell st-done">✓ ${esc(c.rid)}</span>`:s==='held'?`<span class="st-cell st-held">${esc(c.rid)} · to ${dd(Date.parse(c.at)+LOCK_MS)}</span>`:s==='lapsed'?'<span class="st-cell st-lapsed">open · hold ended</span>':'<span class="st-cell st-free">open</span>'};
+  return s==='done'?`<span class="st-cell st-done">✓ ${esc(c.rid)}</span>`:s==='held'?`<span class="st-cell st-held">${esc(c.rid)}${ME&&c.rid===ME.rid?(([k,n])=>n?` · ${k} of ${n} rows`:'')(scopeCount(u,st)):''} · to ${dd(Date.parse(c.at)+LOCK_MS)}</span>`:s==='lapsed'?'<span class="st-cell st-lapsed">open · hold ended</span>':'<span class="st-cell st-free">open</span>'};
+ const myRows=all.reduce((a,[,u])=>a+STAGES.reduce((b,st)=>{const c=RB.cl[`${u}__${st}`];return b+(c&&ME&&c.rid===ME.rid&&cst(c)==='held'?scopeCount(u,st)[0]:0)},0),0);
  let h=`<section class="card stack"><h2 style="margin:0;color:var(--navy)">Progress · sections × stages</h2>
   <p>Each section is checked by two different people, language and MHPSS technical, at the same time; sections with safety messages also have a clinical stage. Reviewers appear by code only.</p>
-  <div class="kp"><span><b>${dn}</b> of ${tot} stages complete</span><span><b>${hd}</b> in progress</span><span><b>${tot-dn-hd}</b> open</span></div></section>
+  <div class="kp"><span><b>${dn}</b> of ${tot} stages complete</span><span><b>${hd}</b> in progress</span><span><b>${tot-dn-hd}</b> open</span>${myRows?`<span><b>${myRows}</b> rows checked by you in sections you hold</span>`:''}</div>
+  <p class="who-line" style="margin:0">A stage counts as complete once its reviewer clicks COMPLETE; rows checked so far show next to your code.</p></section>
   <section class="card"><table class="rtab"><thead><tr><th>Section</th><th>Language</th><th>MHPSS technical</th><th>Clinical</th></tr></thead><tbody>`;
  for(const[d,u]of all){const U=UNITS[u];h+=`<tr><td data-l="Section"><b>${esc(U?U.unit_title:u)}</b><br><span class="who-line">${esc(d.short)} · ${esc(u)}</span></td>${STAGES.map(st=>`<td data-l="${esc(STAGE[st][0])}">${cell(u,st)}</td>`).join('')}</tr>`}
  return h+`</tbody></table></section>`;
@@ -407,6 +409,10 @@ function status(d){ if(d.units.length) return `<span class="chip open">Open for 
  if(PREV[d.id]) return `<span class="chip prev">Layout preview · new draft in preparation</span>`;
  return `<span class="chip wait">Nepali draft in preparation</span>`}
 
+function sideMine(d){ /* own held stages in this document: rows checked so far (10 Dec 2026) */
+ if(!ROUND_ON||!RB||!ME||ME.bad) return '';let k=0,n=0;
+ for(const u of d.units)for(const st of STAGES){const c=RB.cl&&RB.cl[`${u}__${st}`];if(c&&c.rid===ME.rid&&cst(c)==='held'){const[a,b]=scopeCount(u,st);k+=a;n+=b}}
+ return n?`${k}/${n} ✓`:'';}
 function side(route){
  const on=(h)=>route===h?' on':'';
  let h=`<a class="nav${on('board')}" href="#board"><span class="ic">▦</span>Workboard</a>
@@ -417,7 +423,7 @@ function side(route){
  for(const p of ['A','B','C']){
   h+=`<div class="lbl"><i style="background:${PH[p].c}"></i>${PH[p].name.toUpperCase()}</div>`;
   for(const d of SITE.docs.filter(x=>x.phase===p))
-   h+=`<a class="nav${on('doc/'+d.id)}" href="#doc/${d.id}"><span class="d" style="background:${d.color||PH[p].c}"></span>${esc(d.short)}${d.units.length?'<small>open</small>':(d.group==='Sector quick start guides'?'<small>guide</small>':'')}</a>`;
+   h+=`<a class="nav${on('doc/'+d.id)}" href="#doc/${d.id}"><span class="d" style="background:${d.color||PH[p].c}"></span>${esc(d.short)}${d.units.length?`<small>${sideMine(d)||'open'}</small>`:(d.group==='Sector quick start guides'?'<small>guide</small>':'')}</a>`;
  }
  document.getElementById('side').innerHTML=h;
 }

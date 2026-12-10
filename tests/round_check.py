@@ -73,10 +73,15 @@ with sync_playwright() as pw:
         pg.locator(sel).first.click(); pg.wait_for_timeout(wait)
 
     # 1 closed round
+    # (10 Dec 2026) The round is open in production: with SEND_ENABLED true the page must look the key up.
+    OPEN = 'const SEND_ENABLED=true;' in open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
     p0 = page(K['L1'], emu=False)
-    expect(not p0.dbreq, f'1 round closed but the page called the database: {p0.dbreq[:2]}')
-    expect('has not opened yet' in p0.inner_text('#main'), '1 closed round: My review does not say the round is not open')
-    expect('#k=' not in p0.url, '2 key left in the address bar (closed round)')
+    if OPEN:
+        expect(any('mspReviewers/' in u for u in p0.dbreq), '1 round open but the page did not look up the reviewer link')
+    else:
+        expect(not p0.dbreq, f'1 round closed but the page called the database: {p0.dbreq[:2]}')
+        expect('has not opened yet' in p0.inner_text('#main'), '1 closed round: My review does not say the round is not open')
+    expect('#k=' not in p0.url, '2 key left in the address bar')
     p0.context.close()
 
     # 2-3 reviewer R01 (language)
@@ -99,6 +104,14 @@ with sync_playwright() as pw:
     click(p1, f'tr[data-row="{first[0]["id"]}"] [data-act="redo"]', 900)
     chk = get(f'mspWork/{K["L1"]}/checks/SUM__language__{first[0]["id"]}')
     expect(chk.get('_status') == 404, f'3 undo did not remove the check: {chk}')
+    # 3b (10 Dec 2026) rows checked so far are visible outside the section: Progress cell and side menu
+    p1.goto(BASE + '?emu=' + EMU + '#progress'); p1.wait_for_timeout(1200)
+    expect('R01 · 1 of ' in p1.inner_text('#main'), '3b Progress does not show rows checked next to the reviewer code')
+    expect('1 rows checked by you' in p1.inner_text('#main'), '3b Progress summary does not show rows checked by you')
+    expect(p1.locator('#side a[href="#doc/SUM"] small').inner_text().startswith('1/'), '3b side menu does not show rows checked for the held section')
+    pp = page('Z' * 40, emu=True)
+    expect(pp.locator('#side a[href="#doc/SUM"] small').inner_text() == 'open', '3b side menu shows another reviewer\'s progress to someone else')
+    pp.context.close()
 
     # 4 R02 (language + technical): SUM language not offered; takes SUM technical; then not offered SUM language anywhere
     p2 = page(K['LT'])

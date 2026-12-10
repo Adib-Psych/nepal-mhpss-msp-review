@@ -109,6 +109,8 @@ with sync_playwright() as pw:
     expect('R01 · 1 of ' in p1.inner_text('#main'), '3b Progress does not show rows checked next to the reviewer code')
     expect('1 rows checked by you' in p1.inner_text('#main'), '3b Progress summary does not show rows checked by you')
     expect(p1.locator('#side a[href="#doc/SUM"] small').inner_text().startswith('1/'), '3b side menu does not show rows checked for the held section')
+    p1.reload(); p1.wait_for_timeout(1500)  # fresh load: the menu is drawn before the data arrives, then again after
+    expect(p1.locator('#side a[href="#doc/SUM"] small').inner_text().startswith('1/'), '3b side menu shows no progress after a fresh page load')
     pp = page('Z' * 40, emu=True)
     expect(pp.locator('#side a[href="#doc/SUM"] small').inner_text() == 'open', '3b side menu shows another reviewer\'s progress to someone else')
     pp.context.close()

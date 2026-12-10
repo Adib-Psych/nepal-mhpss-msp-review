@@ -582,6 +582,7 @@ async function render(){
  else if(r0==='about') main.innerHTML=about();
  else if(r0==='mine'||r0==='progress'){for(const d of SITE.docs) await loadUnits(d); await loadRound(); main.innerHTML=r0==='mine'?minePage():progressPage()}
  else {for(const d of SITE.docs) await loadUnits(d); await loadRound(); main.innerHTML=board()}
+ side(route); /* again once units and round data are loaded, so the menu shows rows checked (10 Dec 2026) */
  document.querySelectorAll('.nav.on').forEach(n=>n.scrollIntoView({block:'nearest',inline:'center'}));
 }
 
